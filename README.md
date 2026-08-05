@@ -69,10 +69,6 @@ audience for this MVP); this README and the codebase are in English.
    streamlit run app.py
    ```
 
-## Adding a paid model (OpenAI/Anthropic)
+## Contact
 
-Insert a row into the `models` table with `provider='openai'` or `'anthropic'` and
-`model_ref` set to the provider's model id (e.g. `gpt-4o-mini`,
-`claude-sonnet-4-5`), then set the corresponding API key in your secrets.
-`providers/factory.py` picks the right provider automatically — no other code
-changes needed.
+Questions or feedback: m.piazza23@campus.unimib.it
