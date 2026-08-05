@@ -1,29 +1,78 @@
 # Fit Arena
 
-Clone di LM Arena focalizzato sull'allenamento: confronta diversi LLM usati come "allenatore" — MVP in Streamlit.
+Fit Arena is an [LM Arena](https://lmarena.ai/)-style blind comparison tool, focused on
+fitness coaching: it pits two LLMs against each other as "virtual personal trainers"
+and lets the user vote on the better response. Votes feed an Elo rating per model,
+computed both globally and per training focus area (strength, hypertrophy, cardio, etc.).
+
+Built as a Streamlit MVP with a hosted Postgres database as the backend.
+
+Note: the app's UI and generated coaching responses are in Italian (the target
+audience for this MVP); this README and the codebase are in English.
+
+## How it works
+
+1. The user describes what kind of training help they want (e.g. "give me an 8-week
+   leg strength program, 3 sessions/week").
+2. A zero-shot classifier (`facebook/bart-large-mnli`) tags the request with one or
+   more training focus areas; the user confirms or adjusts the tags.
+3. Two active models are picked at random and asked to answer the same prompt in
+   parallel, each acting as a certified personal trainer.
+4. The user votes on two independent axes — training quality (exercises, structure,
+   technical correctness) and tone (clarity, style) — without knowing which model is
+   which.
+5. Elo ratings for both models are updated per category and per scope (global +
+   confirmed focus areas) and persisted to the database.
+6. The leaderboard page shows rankings globally or filtered by training focus area.
+
+## Project structure
+
+- [`app.py`](app.py) — main flow: training request → focus-area tagging (with
+  confirmation) → parallel A/B response generation → voting.
+- [`pages/1_Leaderboard.py`](pages/1_Leaderboard.py) — Elo leaderboard, global or
+  filtered by training focus area.
+- [`providers/`](providers) — common interface (`base.py`) plus HuggingFace, OpenAI,
+  and Anthropic implementations; `factory.py` picks the right one based on a model's
+  `provider` field in the database.
+- [`services/elo.py`](services/elo.py) — pure Elo rating calculation.
+  [`services/tagging.py`](services/tagging.py) — zero-shot classification of the
+  training focus area.
+- [`config/training.py`](config/training.py) — list of training focus areas
+  (Strength, Hypertrophy, Cardio, etc.), easy to extend.
+  [`config/generation.py`](config/generation.py) — generation settings (e.g. max
+  tokens).
+- [`db/`](db) — database client and queries against `models` / `ratings` / `matches`.
+  Schema and provisioning are managed internally and are not part of this public repo.
+- [`brand.py`](brand.py) — visual identity (colors, typography, layout) and its
+  Streamlit implementation.
 
 ## Setup
 
-1. **Supabase**: crea un progetto, apri l'SQL editor ed esegui [`supabase/schema.sql`](supabase/schema.sql). Crea tabelle `models` (con 4 modelli HuggingFace seedati), `ratings` e `matches`.
-2. **Secrets**: copia `.streamlit/secrets.toml.example` in `.streamlit/secrets.toml` e inserisci le tue credenziali (`SUPABASE_URL`, `SUPABASE_KEY`, `HF_TOKEN`). `OPENAI_API_KEY`/`ANTHROPIC_API_KEY` sono opzionali.
-3. **Dipendenze**:
+1. **Database**: provision a Postgres database with `models`, `ratings`, and
+   `matches` tables (see `db/ratings.py` for the expected columns/queries). Schema
+   setup is managed internally and not included in this public repo.
+2. **Secrets**: create `.streamlit/secrets.toml` (git-ignored) with your credentials:
+   ```toml
+   SUPABASE_URL = "..."
+   SUPABASE_KEY = "..."
+   HF_TOKEN = "..."
+   # optional, only needed for paid providers
+   OPENAI_API_KEY = "..."
+   ANTHROPIC_API_KEY = "..."
+   ```
+3. **Dependencies**:
    ```
    pip install -r requirements.txt
    ```
-4. **Avvio**:
+4. **Run**:
    ```
    streamlit run app.py
    ```
 
-## Aggiungere un modello a pagamento (OpenAI/Anthropic)
+## Adding a paid model (OpenAI/Anthropic)
 
-Inserisci una riga nella tabella `models` con `provider='openai'` o `'anthropic'` e `model_ref` pari all'id del modello (es. `gpt-4o-mini`, `claude-sonnet-4-5`), poi imposta la relativa chiave API nei secrets. `providers/factory.py` sceglie automaticamente il provider giusto, nessun'altra modifica necessaria.
-
-## Struttura
-
-- `app.py` — flusso principale: richiesta di allenamento → tagging area di allenamento (con conferma) → generazione risposte A/B (come allenatore) → voto.
-- `pages/1_Leaderboard.py` — leaderboard Elo, globale o per area di allenamento.
-- `providers/` — interfaccia comune (`base.py`) e implementazioni HuggingFace/OpenAI/Anthropic.
-- `services/elo.py` — calcolo Elo puro. `services/tagging.py` — classificazione zero-shot dell'area di allenamento.
-- `config/training.py` — elenco delle aree di allenamento (Forza, Ipertrofia, Cardio, ecc.), facilmente estendibile.
-- `db/` — client Supabase e query su `models`/`ratings`/`matches`.
+Insert a row into the `models` table with `provider='openai'` or `'anthropic'` and
+`model_ref` set to the provider's model id (e.g. `gpt-4o-mini`,
+`claude-sonnet-4-5`), then set the corresponding API key in your secrets.
+`providers/factory.py` picks the right provider automatically — no other code
+changes needed.
