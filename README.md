@@ -71,4 +71,4 @@ audience for this MVP); this README and the codebase are in English.
 
 ## Contact
 
-Questions or feedback: m.piazza23@campus.unimib.it
+Questions or feedback: marco.piazza098@gmail.com
