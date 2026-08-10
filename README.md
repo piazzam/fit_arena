@@ -31,9 +31,9 @@ audience for this MVP); this README and the codebase are in English.
   confirmation) → parallel A/B response generation → voting.
 - [`pages/1_Leaderboard.py`](pages/1_Leaderboard.py) — Elo leaderboard, global or
   filtered by training focus area.
-- [`providers/`](providers) — common interface (`base.py`) plus HuggingFace, OpenAI,
-  and Anthropic implementations; `factory.py` picks the right one based on a model's
-  `provider` field in the database.
+- [`providers/`](providers) — common interface (`base.py`) plus HuggingFace, Groq,
+  OpenAI, and Anthropic implementations; `factory.py` picks the right one based on a
+  model's `provider` field in the database.
 - [`services/elo.py`](services/elo.py) — pure Elo rating calculation.
   [`services/tagging.py`](services/tagging.py) — zero-shot classification of the
   training focus area.
@@ -56,6 +56,7 @@ audience for this MVP); this README and the codebase are in English.
    SUPABASE_URL = "..."
    SUPABASE_KEY = "..."
    HF_TOKEN = "..."
+   GROQ_API_KEY = "..."
    # optional, only needed for paid providers
    OPENAI_API_KEY = "..."
    ANTHROPIC_API_KEY = "..."

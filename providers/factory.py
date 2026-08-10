@@ -2,6 +2,7 @@ import streamlit as st
 
 from providers.anthropic_provider import AnthropicProvider
 from providers.base import LLMProvider
+from providers.groq_provider import GroqProvider
 from providers.huggingface import HuggingFaceProvider
 from providers.openai_provider import OpenAIProvider
 
@@ -13,6 +14,8 @@ def get_provider(model_row: dict) -> LLMProvider:
 
     if provider == "huggingface":
         return HuggingFaceProvider(model_ref, token=st.secrets["HF_TOKEN"])
+    if provider == "groq":
+        return GroqProvider(model_ref, api_key=st.secrets["GROQ_API_KEY"])
     if provider == "openai":
         return OpenAIProvider(model_ref, api_key=st.secrets["OPENAI_API_KEY"])
     if provider == "anthropic":

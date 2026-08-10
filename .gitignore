@@ -15,4 +15,8 @@ supabase/
 # internal-only: brand/visual identity notes
 BRAND.md
 
+# local coding-agent config, not for the public repo
+.agents/
+.claude/
+
 .DS_Store

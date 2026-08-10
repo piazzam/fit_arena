@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from config.providers import ENABLED_PROVIDERS
 from db.supabase_client import get_client
 from services.elo import compute_elo
 
@@ -8,9 +9,10 @@ CATEGORIES = ("quality", "tone")
 
 
 def get_active_models() -> list[dict]:
+    """Modelli attivi il cui provider è abilitato in `config/providers.ENABLED_PROVIDERS`."""
     client = get_client()
     res = client.table("models").select("*").eq("active", True).execute()
-    return res.data
+    return [m for m in res.data if m["provider"] in ENABLED_PROVIDERS]
 
 
 def _get_rating(client, model_id: str, scope: str, category: str) -> dict:

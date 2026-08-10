@@ -1,12 +1,13 @@
+import queue
 import random
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 import streamlit as st
 
 import brand
 from config.training import FALLBACK_FOCUS, TRAINING_FOCUS_AREAS
 from db.ratings import apply_match_result, get_active_models
-from providers.factory import get_provider
+from services.generation import generate_with_fallback
 from services.tagging import classify_training_focus
 
 brand.setup_brand()
@@ -19,6 +20,7 @@ DEFAULT_STATE = {
     "pair": None,       # tuple(model_a_row, model_b_row)
     "responses": None,  # (response_a, response_b)
     "elo_deltas": None,
+    "fallback_notes": [],
 }
 
 for key, value in DEFAULT_STATE.items():
@@ -40,18 +42,19 @@ st.caption(
 )
 
 if st.session_state.stage == "input":
-    prompt = st.text_area(
-        "La tua richiesta di allenamento",
-        value=st.session_state.prompt,
-        height=120,
-        placeholder="Es: Dammi una scheda per aumentare la forza sulle gambe in 8 settimane, 3 sedute a settimana.",
+    st.markdown("#### Scrivi la tua richiesta di allenamento")
+    prompt = st.chat_input(
+        "Es: Dammi una scheda per aumentare la forza sulle gambe in 8 settimane, 3 sedute a settimana."
     )
-    if st.button("Classifica area di allenamento", type="primary", disabled=not prompt.strip()):
-        st.session_state.prompt = prompt
-        with st.spinner("Classificazione in corso..."):
-            st.session_state.predicted_tags = classify_training_focus(prompt)
-        st.session_state.stage = "tagging"
-        st.rerun()
+    if prompt:
+        if not prompt.strip():
+            st.warning("Scrivi una richiesta prima di continuare.")
+        else:
+            st.session_state.prompt = prompt
+            with st.spinner("Classificazione in corso..."):
+                st.session_state.predicted_tags = classify_training_focus(prompt)
+            st.session_state.stage = "tagging"
+            st.rerun()
 
 elif st.session_state.stage == "tagging":
     with st.container(key="fa-recap"):
@@ -89,13 +92,45 @@ elif st.session_state.stage == "generating":
         "ma fornisci comunque indicazioni concrete e utilizzabili. "
         f"La richiesta riguarda: {', '.join(st.session_state.confirmed_tags)}."
     )
+    progress_queue: queue.Queue[str] = queue.Queue()
+
+    def make_on_progress(label: str):
+        def _on_progress(message: str) -> None:
+            progress_queue.put(f"{label}: {message}")
+        return _on_progress
+
     try:
-        with st.spinner("Generazione dei consigli in corso..."):
+        active_models = get_active_models()
+        with st.status("Generazione dei consigli in corso...", expanded=True) as status:
             with ThreadPoolExecutor(max_workers=2) as executor:
-                future_a = executor.submit(get_provider(model_a).generate, st.session_state.prompt, system=system_prompt)
-                future_b = executor.submit(get_provider(model_b).generate, st.session_state.prompt, system=system_prompt)
-                result_a = future_a.result()
-                result_b = future_b.result()
+                future_a = executor.submit(
+                    generate_with_fallback, model_a, st.session_state.prompt, system_prompt,
+                    active_models, {model_b["id"]}, make_on_progress("Allenatore A"),
+                )
+                future_b = executor.submit(
+                    generate_with_fallback, model_b, st.session_state.prompt, system_prompt,
+                    active_models, {model_a["id"]}, make_on_progress("Allenatore B"),
+                )
+                pending = {future_a, future_b}
+                while pending:
+                    _, pending = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
+                    while not progress_queue.empty():
+                        status.write(progress_queue.get_nowait())
+                used_model_a, result_a = future_a.result()
+                used_model_b, result_b = future_b.result()
+            status.update(label="Generazione completata", state="complete")
+
+        fallback_notes = []
+        if used_model_a["id"] != model_a["id"]:
+            fallback_notes.append(
+                "⚠️ Allenatore A: il modello scelto non ha risposto, è stato sostituito con un altro."
+            )
+        if used_model_b["id"] != model_b["id"]:
+            fallback_notes.append(
+                "⚠️ Allenatore B: il modello scelto non ha risposto, è stato sostituito con un altro."
+            )
+        st.session_state.fallback_notes = fallback_notes
+        st.session_state.pair = (used_model_a, used_model_b)
         st.session_state.responses = (result_a, result_b)
         st.session_state.stage = "battle"
         st.rerun()
@@ -109,6 +144,9 @@ elif st.session_state.stage == "battle":
     with st.container(key="fa-recap"):
         st.markdown(f"**Richiesta:** {st.session_state.prompt}")
         st.caption(f"Area di allenamento: {', '.join(st.session_state.confirmed_tags)}")
+
+    for note in st.session_state.fallback_notes:
+        st.warning(note)
 
     st.markdown("#### Confronta le due proposte")
 
