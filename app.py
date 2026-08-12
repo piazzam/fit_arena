@@ -43,6 +43,36 @@ st.caption(
     "e vota il migliore."
 )
 
+with st.expander("Come funziona e perché esiste Fit Arena"):
+    st.markdown(
+        "**L'idea**\n\n"
+        "Fit Arena è un confronto alla cieca in stile [LM Arena](https://lmarena.ai/), "
+        "applicato al coaching sportivo. L'obiettivo è capire quali modelli linguistici "
+        "(anche gratuiti/open source) danno davvero i consigli di allenamento più utili, "
+        "senza farsi influenzare dal nome o dalla reputazione del modello: per questo il "
+        "voto avviene senza sapere quali due modelli si stanno confrontando. Al momento "
+        "il progetto è pensato e testato per l'italiano, sia per le richieste che per le "
+        "risposte generate.\n\n"
+        "**Come funziona**\n\n"
+        "1. Scrivi cosa vorresti allenare (es. \"scheda per la forza sulle gambe in 8 settimane\").\n"
+        "2. Un classificatore assegna automaticamente una o più aree di allenamento (forza, "
+        "ipertrofia, cardio, ...), che puoi confermare o modificare.\n"
+        "3. Due modelli scelti a caso rispondono in parallelo, ciascuno nei panni di un "
+        "personal trainer certificato.\n"
+        "4. Voti su due assi indipendenti: la qualità dell'allenamento proposto (esercizi, "
+        "struttura, correttezza tecnica) e il tono della risposta (chiarezza, stile). Puoi "
+        "preferire un allenatore per l'uno e l'altro per il secondo.\n"
+        "5. Ogni voto aggiorna un punteggio Elo per i due modelli, sia a livello globale sia "
+        "per la specifica area di allenamento.\n"
+        "6. La [leaderboard](/Leaderboard) mostra le classifiche risultanti, con le "
+        "caratteristiche di ciascun modello (ragionamento, ricerca web, uso di tool).\n\n"
+        "**Provider e limiti**\n\n"
+        "I modelli sono serviti tramite HuggingFace, Groq e OpenRouter. Il progetto gira "
+        "sui piani gratuiti di questi servizi, quindi sia i modelli disponibili sia il "
+        "numero di richieste possibili sono limitati: può capitare che un modello non "
+        "risponda o che il servizio sia temporaneamente meno reattivo del previsto."
+    )
+
 if st.session_state.stage == "input":
     st.markdown("#### Scrivi la tua richiesta di allenamento")
     prompt = st.chat_input(
@@ -125,11 +155,11 @@ elif st.session_state.stage == "generating":
         fallback_notes = []
         if used_model_a["id"] != model_a["id"]:
             fallback_notes.append(
-                "⚠️ Allenatore A: il modello scelto non ha risposto, è stato sostituito con un altro."
+                "Allenatore A: il modello scelto non ha risposto, è stato sostituito con un altro."
             )
         if used_model_b["id"] != model_b["id"]:
             fallback_notes.append(
-                "⚠️ Allenatore B: il modello scelto non ha risposto, è stato sostituito con un altro."
+                "Allenatore B: il modello scelto non ha risposto, è stato sostituito con un altro."
             )
         st.session_state.fallback_notes = fallback_notes
         st.session_state.pair = (used_model_a, used_model_b)
@@ -148,7 +178,7 @@ elif st.session_state.stage == "battle":
         st.caption(f"Area di allenamento: {', '.join(st.session_state.confirmed_tags)}")
 
     for note in st.session_state.fallback_notes:
-        st.warning(note)
+        st.warning(note, icon=":material/warning:")
 
     st.markdown("#### Confronta le due proposte")
 
@@ -160,16 +190,15 @@ elif st.session_state.stage == "battle":
             with st.container(key=brand.slot_text_key("a"), height=420):
                 st.write(result_a.text)
             if result_a.truncated:
-                st.caption("⚠️ Risposta troncata: il modello ha raggiunto il limite di lunghezza (max_tokens) prima di finire.")
+                st.caption(":material/warning: Risposta troncata: il modello ha raggiunto il limite di lunghezza prima di finire.")
     with col2:
         with st.container(key=brand.slot_card_key("b")):
             st.markdown(brand.slot_badge_html("Allenatore B", "b"), unsafe_allow_html=True)
             with st.container(key=brand.slot_text_key("b"), height=420):
                 st.write(result_b.text)
             if result_b.truncated:
-                st.caption("⚠️ Risposta troncata: il modello ha raggiunto il limite di lunghezza (max_tokens) prima di finire.")
+                st.caption(":material/warning: Risposta troncata: il modello ha raggiunto il limite di lunghezza prima di finire.")
 
-    st.divider()
     st.markdown("#### Vota")
     st.caption(
         "Le due domande sono indipendenti: puoi preferire un allenatore per gli esercizi "
@@ -183,7 +212,7 @@ elif st.session_state.stage == "battle":
     with vote_col1:
         with st.container(key="fa-vote-quality"):
             quality_choice = st.radio(
-                "💪 Qualità dell'allenamento — esercizi proposti, struttura, correttezza tecnica",
+                ":material/fitness_center: Qualità dell'allenamento: esercizi proposti, struttura, correttezza tecnica",
                 options=VOTE_OPTIONS,
                 index=None,
                 horizontal=True,
@@ -192,17 +221,21 @@ elif st.session_state.stage == "battle":
     with vote_col2:
         with st.container(key="fa-vote-tone"):
             tone_choice = st.radio(
-                "💬 Tono della risposta — chiarezza, stile, leggibilità del testo",
+                ":material/forum: Tono della risposta: chiarezza, stile, leggibilità del testo",
                 options=VOTE_OPTIONS,
                 index=None,
                 horizontal=True,
                 key="vote_tone",
             )
 
-    if st.button(
+    st.space("small")
+    _, button_col, _ = st.columns([1, 1, 1])
+    if button_col.button(
         "Conferma voti",
         type="primary",
+        icon=":material/how_to_vote:",
         disabled=quality_choice is None or tone_choice is None,
+        width="stretch",
     ):
         model_a, model_b = st.session_state.pair
         apply_match_result(
