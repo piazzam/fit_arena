@@ -15,6 +15,6 @@ TRAINING_FOCUS_AREAS = [
 
 FALLBACK_FOCUS = "Altro"
 
-ZERO_SHOT_MODEL = "facebook/bart-large-mnli"
+ZERO_SHOT_MODEL = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
 TAGGING_THRESHOLD = 0.4
 TAGGING_TOP_K = 5

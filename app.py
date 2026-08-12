@@ -1,3 +1,4 @@
+import logging
 import queue
 import random
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -10,6 +11,8 @@ from db.ratings import apply_match_result, get_active_models
 from services.generation import generate_with_fallback
 from services.tagging import classify_training_focus
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
 brand.setup_brand()
 
 DEFAULT_STATE = {
@@ -19,7 +22,6 @@ DEFAULT_STATE = {
     "confirmed_tags": [],
     "pair": None,       # tuple(model_a_row, model_b_row)
     "responses": None,  # (response_a, response_b)
-    "elo_deltas": None,
     "fallback_notes": [],
 }
 
@@ -203,7 +205,7 @@ elif st.session_state.stage == "battle":
         disabled=quality_choice is None or tone_choice is None,
     ):
         model_a, model_b = st.session_state.pair
-        st.session_state.elo_deltas = apply_match_result(
+        apply_match_result(
             prompt=st.session_state.prompt,
             training_tags=st.session_state.confirmed_tags,
             model_a_id=model_a["id"],
@@ -220,29 +222,12 @@ elif st.session_state.stage == "battle":
         st.rerun()
 
 elif st.session_state.stage == "result":
-    model_a, model_b = st.session_state.pair
-    st.markdown(
-        f'{brand.slot_badge_html(model_a["display_name"], "a")} '
-        f'{brand.slot_badge_html(model_b["display_name"], "b")}',
-        unsafe_allow_html=True,
-    )
-    st.caption("Elo aggiornato per ogni ambito in cui rientra la richiesta.")
+    st.success("Voto registrato! Grazie per il tuo contributo.")
 
-    category_labels = {"quality": "Qualità dell'allenamento", "tone": "Tono della risposta"}
-    for category, scopes in st.session_state.elo_deltas.items():
-        st.markdown(f"#### {category_labels.get(category, category)}")
-        for scope, deltas in scopes.items():
-            st.markdown(
-                f'<div class="fa-vote-card">'
-                f'<strong>{scope}</strong><br>'
-                f'{model_a["display_name"]}: '
-                f'<span class="fa-elo">{deltas["a_before"]:.0f} → {deltas["a_after"]:.0f}</span> · '
-                f'{model_b["display_name"]}: '
-                f'<span class="fa-elo">{deltas["b_before"]:.0f} → {deltas["b_after"]:.0f}</span>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-
-    if st.button("Nuova richiesta", type="primary"):
-        reset()
-        st.rerun()
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("Nuova richiesta", type="primary"):
+            reset()
+            st.rerun()
+    with col2:
+        st.page_link("pages/1_Leaderboard.py", label="Vai alla leaderboard", icon=":material/leaderboard:")
