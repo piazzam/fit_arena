@@ -114,7 +114,7 @@ def get_leaderboard(scope: str, category: str) -> list[dict]:
     client = get_client()
     res = (
         client.table("ratings")
-        .select("*, models(display_name, slug, provider)")
+        .select("*, models(display_name, slug, provider, has_reasoning, has_web_search, has_tool_use)")
         .eq("scope", scope)
         .eq("category", category)
         .order("elo", desc=True)
