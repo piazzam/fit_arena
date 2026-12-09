@@ -14,8 +14,8 @@ audience for this MVP); this README and the codebase are in English.
 
 1. The user describes what kind of training help they want (e.g. "give me an 8-week
    leg strength program, 3 sessions/week").
-2. A zero-shot classifier (`facebook/bart-large-mnli`) tags the request with one or
-   more training focus areas; the user confirms or adjusts the tags.
+2. A multilingual zero-shot classifier (`MoritzLaurer/mDeBERTa-v3-base-mnli-xnli`) tags
+   the request with one or more training focus areas; the user confirms or adjusts the tags.
 3. Two active models are picked at random and asked to answer the same prompt in
    parallel, each acting as a certified personal trainer.
 4. The user votes on two independent axes — training quality (exercises, structure,
